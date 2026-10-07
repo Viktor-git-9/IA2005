@@ -145,7 +145,7 @@ PROGRAM main
    filenameStress = trim(inputPath)//"/stressField.bin"
    filenameX0 = trim(inputPath)//"/X0.bin"
    filenameY0 = trim(inputPath)//"/Y0.bin"
-   filenameRinis = trim(inputPath)//"/Rinis.bin"
+   filenameRinis = trim(inputPath)//"/RinisAlt.bin"
 
    open(unit=19, file=trim(inputPath) // 'asperityCount.txt', status="old", action="read")
    read(19, *) asperityCount
@@ -157,10 +157,10 @@ PROGRAM main
    close(19)
    write(*,*) "Loaded asperity map from file."
 
-   open(unit=19, file=filenameHetero, form="unformatted", access="stream")
+   open(unit=19, file=filenameStress, form="unformatted", access="stream")
    read(19) stressField
    close(19)
-   write(*,*) "Loaded asperity map from file."
+   write(*,*) "Loaded stress field from file."
 
    call read_vector_checked(filenameX0, x0, asperityCount)
    write(*,*) "Loaded x0 from file."
@@ -237,6 +237,7 @@ kernelDiffTime = abs(kernelEndTime(5)*3600 + kernelEndTime(6)*60 + kernelEndTime
       write(*,*) "Hypocenter location (x,y):", x0(ihypo), y0(ihypo)
       write(*,*) "Nucleation radius:", rinis(ihypo)
       write(*,*) "Dc value at hypocenter:", dc_full(floor(x0(ihypo)), floor(y0(ihypo)))
+      write(*,*) "Stress value at hypocenter:", stressField(floor(x0(ihypo)), floor(y0(ihypo)))
 !! test
       !if(isim.eq.0) ihypo = 1
 !! two scenarios of Mw3.8 for Aochi & Burnol (2018)
