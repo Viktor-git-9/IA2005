@@ -36,7 +36,7 @@ def loadBinArray(filename, shape, dtype=np.float64):
     arr = np.array(arr)
     return arr
 
-root = Path("/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/data/asperity_statistics/smooth_distributions/1006/100asps_3MPa/infofiles/")
+root = Path("/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/IA2005/Plotting_with_Python/savedDcMaps/330_Cases")
 
 shape = 100 # asperity count of maps
 correctionFactor = 3/2 # Get from Rinis to asperity radii. Pay mind to this!
