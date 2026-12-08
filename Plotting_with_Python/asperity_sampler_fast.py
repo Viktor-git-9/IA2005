@@ -154,7 +154,7 @@ if __name__ == "__main__":
         u = rng.uniform(size=size)
         return GR_cdf_inverse(u, rmin, b)
 
-    radii = radii_for_density(n, rho_target=0.05, sampler=sampler, rng=rng, exact=True)
+    radii = radii_for_density(n, rho_target=0.1, sampler=sampler, rng=rng, exact=True)
     values = 2/45 * radii
     grid, rho, x0, y0 = make_map(n, radii, values, rng=rng, background = backgroundValue)
     trigger_mask = radii < 25 /4
@@ -168,10 +168,10 @@ if __name__ == "__main__":
     window_width  = 256
     trigger_frame = cut_frame(grid, trigger_x[0], trigger_y[0], window_width, periodic=True)
     
-    Dc_averages = []
-    for x_i, y_i in zip(trigger_x, trigger_y):
-        frame_i = cut_frame(grid, x_i, y_i, window_width, periodic = True)
-        Dc_averages.append(radial_average(frame_i, [0.0, 0.0], int(window_width/2)))
+    # Dc_averages = []
+    # for x_i, y_i in zip(trigger_x, trigger_y):
+    #     frame_i = cut_frame(grid, x_i, y_i, window_width, periodic = True)
+    #     Dc_averages.append(radial_average(frame_i, [0.0, 0.0], int(window_width/2)))
     
     savePath = "/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/IA2005/Plotting_with_Python/savedDcMaps/bigMaps/"
     np.asfortranarray(grid).astype('float64').tofile(savePath + "hetero.bin") # save Dc map as field
