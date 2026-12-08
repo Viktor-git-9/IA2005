@@ -6,6 +6,32 @@ MODULE DcCutter
     IMPLICIT NONE
     CONTAINS
 
+SUBROUTINE cut_from_full_Dc_periodic(dc_full, dcorg, hypocenter_x, hypocenter_y, dim_x, dim_y)
+    IMPLICIT NONE
+    REAL(8), DIMENSION(:, :), INTENT(IN) :: dc_full
+    REAL(8), DIMENSION(:, :), ALLOCATABLE, INTENT(OUT) :: dcorg
+    INTEGER, INTENT(IN) :: hypocenter_x, hypocenter_y
+    INTEGER, INTENT(IN) :: dim_x, dim_y
+    INTEGER :: i, j, ix, iy, m
+
+    m = SIZE(dc_full, 1)
+    IF (SIZE(dc_full, 2) /= m) ERROR STOP "Periodic Dc map must be square"
+    IF (hypocenter_x < 1 .OR. hypocenter_x > m .OR. &
+        hypocenter_y < 1 .OR. hypocenter_y > m) &
+        ERROR STOP "Hypocenter index outside periodic Dc map"
+    IF (dim_x > m .OR. dim_y > m) ERROR STOP "Frame is larger than Dc map"
+
+    IF (ALLOCATED(dcorg)) DEALLOCATE(dcorg)
+    ALLOCATE(dcorg(dim_x, dim_y))
+    DO j = 1, dim_y
+        iy = MODULO(hypocenter_y - dim_y/2 + j - 2, m) + 1
+        DO i = 1, dim_x
+            ix = MODULO(hypocenter_x - dim_x/2 + i - 2, m) + 1
+            dcorg(i,j) = dc_full(ix,iy)
+        END DO
+    END DO
+END SUBROUTINE cut_from_full_Dc_periodic
+
 SUBROUTINE cut_from_full_Dc(dc_full, dcorg, hypocenter_x, hypocenter_y, dim_x, dim_y)
     IMPLICIT NONE
     REAL(8), DIMENSION(:, :), INTENT(IN) :: dc_full
