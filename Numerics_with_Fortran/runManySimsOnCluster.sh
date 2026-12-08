@@ -3,7 +3,7 @@
 #SBATCH --partition=geo4dgpu
 #SBATCH --gres=gpu:1
 #SBATCH --mem=12G
-#SBATCH --time=24:00:00
+#SBATCH --time=72:00:00
 #SBATCH --output=logs/slurm_master.out
 
 module load nvhpc-hpcx-cuda12/25.3   # module loading for nvhpc
