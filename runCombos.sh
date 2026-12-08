@@ -7,10 +7,12 @@
 #SBATCH --output=logs/slurm_%A_%a.out
 
 if command -v module >/dev/null 2>&1; then
+  module purge
   module load nvhpc-hpcx-cuda12/25.3
   module load cuda/12.8.1
   module load python/3.12.8
 fi
+source ~/venvs/ia2005/bin/activate
 
 if [ -z "${SLURM_ARRAY_TASK_ID}" ]; then
   echo "ERROR: SLURM_ARRAY_TASK_ID is required" >&2
