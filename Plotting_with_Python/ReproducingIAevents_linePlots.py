@@ -10,7 +10,7 @@ from plotting.plotMesh import plotMeshSlices
 
 #PROJECTROOT = Path("/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/data/reproducing_IA_events/homogeneous_dcmap/")
 #PROJECTROOT = Path("/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/data/reproducing_IA_events/537")
-PROJECTROOT = Path("/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/data/asperity_statistics/smooth_distributions/phase_transition_1016/datafiles/data_16/16/fieldData")
+PROJECTROOT = Path("/media/viktor/Volume/data/phaseTransition_3010/datafiles/data_43/43/fieldData")
 RUNSDIR     = PROJECTROOT / "runs" # path to directory containing all runs
 
 runs = {} # prepare dictionary to hold all runs
@@ -32,8 +32,8 @@ scaleIndex1 = 0
 scaleIndex2 = 0
 cutOffInd1 = 1500
 cutOffInd2 = 1500
-runName1 = "11" # names of selected runs
-runName2 = "1"
+runName1 = "19" # names of selected runs
+runName2 = "19"
 correctionFactor = 1
 plotTitle = "Compare rinis"
 
