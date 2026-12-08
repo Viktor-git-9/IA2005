@@ -150,6 +150,10 @@ PROGRAM main
 
    call get_command_argument(1, inputPath)
    call get_command_argument(2, outputPath)
+   IF (len_trim(outputPath) > 0) THEN
+      IF (outputPath(len_trim(outputPath):len_trim(outputPath)) /= '/') &
+         outputPath = trim(outputPath)//'/'
+   END IF
 
    INQUIRE(file=trim(inputPath)//"/case.nml", exist=new_mode)
    IF (new_mode) THEN
@@ -314,9 +318,9 @@ kernelDiffTime = abs(kernelEndTime(5)*3600 + kernelEndTime(6)*60 + kernelEndTime
       zvel = (0.0d0,0.0d0)
       zans = (0.0d0,0.0d0)
       zdata = (0.0d0,0.0d0)
-      OPEN(newunit=magUnit, file=trim(outputPath)//'/eventMagnitudes.txt', &
+      OPEN(newunit=magUnit, file=trim(outputPath)//'eventMagnitudes.txt', &
            status='replace', action='write')
-      OPEN(newunit=checkUnit, file=trim(outputPath)//'/runawayChecks.txt', &
+      OPEN(newunit=checkUnit, file=trim(outputPath)//'runawayChecks.txt', &
            status='replace', action='write')
    END IF
    write(*,*) "Starting hypocenter loop, copying to GPU..."
@@ -814,7 +818,8 @@ kernelDiffTime = abs(kernelEndTime(5)*3600 + kernelEndTime(6)*60 + kernelEndTime
    write(*,*) 'Total time:', diffTime, 'seconds.'
 
    name95 = 'params4python.dat'
-   open(22, file=trim(outputPath)//name95)
+   open(22, file=trim(outputPath)//name95, status='replace', action='write', iostat=is)
+   if (is /= 0) error stop "ERROR: cannot create params4python.dat in output directory"
    write(22, '(1i5)')  nmax
    write(22, '(1i5)')  nmax
    write(22, '(1i5)')  itmx+1
