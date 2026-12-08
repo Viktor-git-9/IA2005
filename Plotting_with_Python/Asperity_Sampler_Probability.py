@@ -40,6 +40,7 @@ def DcMapGenerator(ixmax, DcVals, radii, coverRatioLimit, homogenization = False
     DcVals = np.sort(DcVals)[::-1]
     
     for irad, rad in enumerate(radii):
+        #print(f"Placing asperity {irad} out of {len(radii)}")
         asperityDc = DcVals[irad]
         check = 0
         skipCount = 0
@@ -55,6 +56,7 @@ def DcMapGenerator(ixmax, DcVals, radii, coverRatioLimit, homogenization = False
                 Y0.append(proposedLocation[1])
                 
         coverInfo = findBreakableArea(DcMap, backgroundVal)
+        crackDensity = findCrackDensity(DcMap, radii, backgroundVal)
         if coverInfo[1] >= coverRatioLimit:
             ratioReached = 1
             break
@@ -65,14 +67,14 @@ def DcMapGenerator(ixmax, DcVals, radii, coverRatioLimit, homogenization = False
     if homogenization == True: #if desired, generate homogeneous friction
         DcMap[:,:] = homoVal
         
-    return DcMap, X0, Y0, ratioReached, irad, coverInfo[1]
+    return DcMap, X0, Y0, ratioReached, irad, coverInfo[1], crackDensity
 
 def stressFieldGenerator(ixmax, X0, Y0, radii, stressParams):
     # for the actual stress field, values are given in MPa
     # so the values from stressParams are divided by 1e6.
     stressParams = stressParams * 1e-6
     backgroundVal = stressParams[0]
-    linearStressFunction = lambda r: backgroundVal - 0.05 * r
+    linearStressFunction = lambda r: backgroundVal - 2/45 * r
     stressField = np.zeros((ixmax, ixmax)) + backgroundVal
     
     for irad, aspRad in enumerate(radii):
@@ -118,13 +120,19 @@ def plotHistoCum(data, bins, figLabels = None, figTitle = None, figSubTitle = No
     return ax
 
 # find total area covered by asperities
-def findBreakableArea(data, backgroundValue):
-    totalArea      = data.size
-    backgroundArea = np.sum(np.count_nonzero(data == backgroundValue))
+def findBreakableArea(dataMap, backgroundValue):
+    totalArea      = dataMap.size
+    backgroundArea = np.sum(np.count_nonzero(dataMap == backgroundValue))
     breakableArea  = totalArea - backgroundArea
     areaRatio = breakableArea/totalArea
     
     return breakableArea, areaRatio
+
+def findCrackDensity(dataMap, radii, backgroundValue):
+    totalArea = dataMap.size
+    rho = 1/totalArea * np.sum(radii**2)
+    return rho
+      
 
 # calculate MLE estimation for the b-value
 def MLE_b_value(magnitudes, cutoffMagnitude):
@@ -162,12 +170,12 @@ def saveAsperities(X0, Y0, R, Rinis, RinisAlt, outDir, r_cutoff = None):
 
 # %% Setup constants and functions
 
-savePath = "/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/IA2005/Plotting_with_Python/savedDcMaps/"
-asperityCount = 50 # how many asperities are to be placed
+savePath = "/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/IA2005/Plotting_with_Python/savedDcMaps/test/"
+asperityCount = 65 # how many asperities are to be placed
 b = 1.5 # b-value of underlying magnitude distribution. To be recovered by the samples!
 r_c = 20 # minimum asperity radius in meter (default 20m). Divide by 4 to get element count
 r_max = 400 # radius above which asperities are corrected (default 400m)
-stressParams = np.array([4.9e6, 5e6, 0]) # [MPa], parameters of linear slip weakening: initial, yield, residual
+stressParams = np.array([2.5e6, 5e6, 0]) # [MPa], parameters of linear slip weakening: initial, yield, residual
 S_value = (stressParams[1] - stressParams[0]) / (stressParams[0] - stressParams[2])
 delta_sigma = stressParams[0] - stressParams[2] # stress drop, for conversion from radius to magnitude and back
 #delta_sigma = 3*1e6 # stress drop, for conversion from radius to magnitude and back
@@ -182,9 +190,9 @@ m_c = moment2mag(rad2moment(r_c)) # minimum (completeness) magnitude
 a = np.log10(asperityCount)+b*m_c # a-value of prescribed magnitude distribution
 
 GRlaw = lambda m: 10**(-b*(m-m_c)) # Gutenberg-Richter law
-pdf = lambda r: 2*b/r_c * (r/r_c)**(-2*b-1) # pdf of GR law
-ccdf = lambda r: (r/r_c)**(-2*b) # complementary cdf of GR law
-cdf_inverse = lambda r: r_c * (1-r)**(-1/(2*b)) # inverse cdf of GR law. Use this for sampling
+pdf = lambda r: 2*b/r_c * (r/r_c)**(-2*b-1) # pdf of GR law expressed in r
+ccdf = lambda r: (r/r_c)**(-2*b) # complementary cdf of GR law expressed in r
+cdf_inverse = lambda r: r_c * (1-r)**(-1/(2*b)) # inverse cdf of GR law epressed in r. Use this for sampling
 
 
 r = np.linspace(0.1, 1000, 10000) # some radii for distribution plotting
@@ -195,11 +203,11 @@ magnitudes = moment2mag(rad2moment(r)) # magnitudes from these radii
 
 # %% Draw samples, make maps
 
-doSave = True
+doSave = False
 #rand.seed(1) #fix random seed for reproducible maps
-mapCount = 1 # how many samples = maps
+mapCount = 20 # how many samples = maps
 coverRatioLimit = 1 # target cover ratio. set to 1 for fixed asperity count
-bValLimits = [b-0.25*b, b+0.25*b] # b-value interval. set to [0, 1000] to allow all b-values
+bValLimits = [b-0.01*b, b+0.01*b] # b-value interval. set to [0, 1000] to allow all b-values, default 0.25
 triggerAsperityCutoff = 25 # upper cutoff for radius of asperities used for triggering, in m
 #bValueCondition = lambda: bValLimits[0] <= MLE_artificial_b and MLE_artificial_b <= bValLimits[1]
 bValueCondition = True
@@ -209,6 +217,7 @@ countsReached = []
 bVals = []
 aVals = []
 asperityCounts = []
+crackDensities = []
 allArtificialMagnitudes = np.empty([asperityCount, mapCount])
 
 # sample asperity radii from GR distribution
@@ -239,9 +248,9 @@ while goodMaps < mapCount:
     MLE_artificial_a = MLE_estimation[1]
         
     ixmax = 256
-    DcVals = 0.05*radii/4 # calculate values for asperities, linear dependance
-    Rinis = np.sort(0.67*radii/4)[::-1] # save nucleation radii with linear dependance on asperity rad.
-    RinisAlt = np.zeros(len(radii)) + 0.67*r_c/4 # calculate constant rini based on completeness magnitude
+    DcVals = 2/45 *radii/4 # calculate values for asperities, linear dependance
+    Rinis = np.sort(0.8*radii/4)[::-1] # save nucleation radii with linear dependance on asperity rad.
+    RinisAlt = np.zeros(len(radii)) + 0.8*r_c/4 # calculate constant rini based on completeness magnitude
     
     if bValueCondition:
         goodMaps = goodMaps+1
@@ -251,7 +260,7 @@ while goodMaps < mapCount:
         aVals.append(MLE_artificial_a)
         
         allArtificialMagnitudes[:, goodMaps-1] = artificial_magnitudes
-        DcMap, X0, Y0, ratioReachedFlag, aspCount, areaRatio = DcMapGenerator(ixmax, DcVals, radii/4, coverRatioLimit, homogenization = False) # build asperity map
+        DcMap, X0, Y0, ratioReachedFlag, aspCount, areaRatio, crackDensity = DcMapGenerator(ixmax, DcVals, radii/4, coverRatioLimit, homogenization = False) # build asperity map
             
         ratioReached.append(ratioReachedFlag)
         countsReached.append(aspCount+1)
@@ -260,8 +269,8 @@ while goodMaps < mapCount:
         stressField = stressFieldGenerator(ixmax, X0, Y0, np.sort(radii)[::-1]/4, stressParams)
         stressField = np.transpose(stressField)
            
-        areaRatios.append(areaRatio)
-        
+        crackDensities.append(crackDensity)
+        areaRatios.append(areaRatio)       
         asperityCounts.append(asperityCount)
         
         histoBins = np.linspace(1, 3.5, 10)
@@ -303,6 +312,7 @@ artificialaMean = np.mean(aVals)
 artificialaVar = np.var(aVals)
 coverageMean = np.mean(areaRatios)
 coverageVar  = np.var(areaRatios)
+crackDensityMean = np.mean(crackDensities)
 
 totalb = MLE_b_value(np.ndarray.flatten(allArtificialMagnitudes), m_c)
 print(f"MLE b estimate over all asperities: {np.round(totalb[0], 3)}")
@@ -313,6 +323,8 @@ np.savetxt(savePath + "asperityCounts.txt", np.round(asperityCounts, 4), fmt='%1
 
 print(f"Coverage ratio average: {np.round(coverageMean, 3)}")
 print(f"Coverage ratio variance: {np.round(coverageVar, 3)}")
+
+print(f"Crack density mean: {np.round(crackDensityMean, 3)}")
 
 # %% Plots
 plt.ion()
