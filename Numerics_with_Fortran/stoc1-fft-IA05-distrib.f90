@@ -58,8 +58,19 @@ PROGRAM main
    CHARACTER*5  num, num2
    CHARACTER(len=50)  :: isimString, timeStepString
    CHARACTER(len=256) :: inputPath, outputPath
+   CHARACTER(len=512) :: map_path
+   CHARACTER(len=32) :: stress_mode
    CHARACTER(len=256) :: filenameMoment, filenameMomentrate, filenameMagnitude, filenameAllMagnitudes, & 
       filenameHetero, filenameX0, filenameY0, filenameRinis, filenameStress, filenameAllRunaways
+   INTEGER :: m_case, n_case, n_asp, m_map
+   INTEGER :: ix_case, iy_case, is, ix32, iy32
+   LOGICAL :: flag
+   INTEGER :: caseUnit, magUnit, checkUnit, mapSize
+   INTEGER, DIMENSION(:), ALLOCATABLE :: ix_array, iy_array
+   REAL(8) :: stress_value, crack_density
+   LOGICAL :: early_stop, new_mode
+   NAMELIST /case/ map_path, m_case, n_case, n_asp, stress_mode, &
+                   stress_value, crack_density, early_stop
 
   nargs = command_argument_count()
   if (nargs < 2) then
@@ -133,13 +144,77 @@ PROGRAM main
    ALLOCATE( dcorg(ixmax, ixmax) )
    ALLOCATE(zdata(ndata1*ndata2), zans(ndata1*ndata2))
    ALLOCATE(zvel(ndata1*ndata2, itmx), zker(ndata1*ndata2, itmx))
-   ALLOCATE(dc_full(256,256)) ! array for loading the asperity map from file. Same size as dcorg from Hideo&Aochi (2005), 4096x4096
    !ALLOCATE(x0(1), y0(1), rinis(1)) ! array for loading the x0/y0 coordinates of hypocenters from files. Same size as x0 from Hideo&Aochi (2005), 16348x1
 
 ! READ FROM INPUT FILE
 
    call get_command_argument(1, inputPath)
    call get_command_argument(2, outputPath)
+
+   INQUIRE(file=trim(inputPath)//"/case.nml", exist=new_mode)
+   IF (new_mode) THEN
+      map_path = ''
+      m_case = 0
+      n_case = 0
+      n_asp = 0
+      stress_mode = ''
+      stress_value = 0.0d0
+      crack_density = 0.0d0
+      early_stop = .false.
+      OPEN(newunit=caseUnit, file=trim(inputPath)//"/case.nml", &
+           status='old', action='read', iostat=is)
+      READ(caseUnit, nml=case, iostat=is)
+      CLOSE(caseUnit)
+      IF (is /= 0) ERROR STOP "ERROR: cannot read case.nml"
+      IF (n_case /= nmax) ERROR STOP "ERROR: case.nml n does not equal configured nmax"
+      IF (n_asp <= 0) ERROR STOP "ERROR: case.nml n_asp must be positive"
+      IF (m_case <= 0) ERROR STOP "ERROR: case.nml m must be positive"
+      IF (trim(stress_mode) /= 'uniform') ERROR STOP "ERROR: stress_mode not implemented"
+
+      INQUIRE(file=trim(map_path), exist=flag, size=mapSize)
+      IF (.NOT.flag) ERROR STOP "ERROR: Dc map file does not exist"
+      IF (mapSize /= m_case*m_case*8) ERROR STOP "ERROR: Dc map size mismatch"
+      ALLOCATE(dc_full(m_case,m_case))
+      OPEN(newunit=caseUnit, file=trim(map_path), form='unformatted', &
+           access='stream', status='old', action='read', iostat=is)
+      IF (is /= 0) ERROR STOP "ERROR: cannot open Dc map"
+      READ(caseUnit, iostat=is) dc_full
+      IF (is /= 0) ERROR STOP "ERROR: cannot read Dc map"
+      CLOSE(caseUnit)
+
+      OPEN(newunit=caseUnit, file=trim(inputPath)//"/asperity_count.txt", &
+           status='old', action='read', iostat=is)
+      IF (is /= 0) ERROR STOP "ERROR: cannot open asperity_count.txt"
+      READ(caseUnit, *, iostat=is) asperityCount
+      CLOSE(caseUnit)
+      IF (is /= 0 .OR. asperityCount /= n_asp) &
+         ERROR STOP "ERROR: asperity count mismatch"
+      ALLOCATE(ix_array(asperityCount), iy_array(asperityCount), x0(asperityCount), y0(asperityCount), rinis(asperityCount))
+      OPEN(newunit=caseUnit, file=trim(inputPath)//"/asperity_x.bin", &
+           form='unformatted', access='stream', status='old', action='read', iostat=is)
+      IF (is /= 0) ERROR STOP "ERROR: cannot open asperity_x.bin"
+      READ(caseUnit, iostat=is) ix_array
+      IF (is /= 0) ERROR STOP "ERROR: cannot read asperity_x.bin"
+      CLOSE(caseUnit)
+      OPEN(newunit=caseUnit, file=trim(inputPath)//"/asperity_y.bin", &
+           form='unformatted', access='stream', status='old', action='read', iostat=is)
+      IF (is /= 0) ERROR STOP "ERROR: cannot open asperity_y.bin"
+      READ(caseUnit, iostat=is) iy_array
+      IF (is /= 0) ERROR STOP "ERROR: cannot read asperity_y.bin"
+      CLOSE(caseUnit)
+      DO i = 1, asperityCount
+         IF (ix_array(i) < 1 .OR. ix_array(i) > m_case .OR. &
+             iy_array(i) < 1 .OR. iy_array(i) > m_case) &
+             ERROR STOP "ERROR: asperity coordinate outside [1,m]"
+         x0(i) = REAL(ix_array(i),8)
+         y0(i) = REAL(iy_array(i),8)
+      END DO
+      CALL read_vector_checked(trim(inputPath)//"/asperity_r.bin", rinis, asperityCount)
+      IF (SIZE(x0) /= asperityCount) ERROR STOP "ERROR: asperity_x.bin size mismatch"
+      IF (SIZE(y0) /= asperityCount) ERROR STOP "ERROR: asperity_y.bin size mismatch"
+      IF (SIZE(rinis) /= asperityCount) ERROR STOP "ERROR: asperity_r.bin size mismatch"
+   ELSE
+      ALLOCATE(dc_full(256,256))
 
    ! For testing many hypocenters: load het. map and hypocenter coordinates before loop
    ! to avoid loading the same data multiple times.
@@ -171,6 +246,7 @@ PROGRAM main
    write(*,*) "Loaded y0 from file."
    call read_vector_checked(filenameRinis, rinis, asperityCount)
    write(*,*) "Loaded rinis from file."
+   END IF
 
    ns = ixmax/256 ! this probably needs adjusting when I change nmax, nscale, npower.
    if(ns.lt.1) ns = 1
@@ -231,12 +307,39 @@ kernelDiffTime = abs(kernelEndTime(5)*3600 + kernelEndTime(6)*60 + kernelEndTime
 !!
 !! isim0 read by a parameter file
    ! Beginning of hypocenter loop and data parallelization region.
+   IF (new_mode) THEN
+      stressField = 0.0d0
+      stressField = stress_value
+      tau0 = stress_value
+      zvel = (0.0d0,0.0d0)
+      zans = (0.0d0,0.0d0)
+      zdata = (0.0d0,0.0d0)
+      OPEN(newunit=magUnit, file=trim(outputPath)//'/eventMagnitudes.txt', &
+           status='replace', action='write')
+      OPEN(newunit=checkUnit, file=trim(outputPath)//'/runawayChecks.txt', &
+           status='replace', action='write')
+   END IF
    write(*,*) "Starting hypocenter loop, copying to GPU..."
    !$acc data copyin(zker, zvel) copy(zans)
    !do isim = isim0, isim0
    !do isim = 1, isimMax
    do isim = 1, isimMax
       ihypo = isim
+      IF (new_mode) THEN
+         zvel = (0.0d0,0.0d0)
+         zans = (0.0d0,0.0d0)
+         zdata = (0.0d0,0.0d0)
+         vel = 0.0d0
+         vel2 = 0.0d0
+         smrate = 0.0d0
+         smoment = 0.0d0
+         allRuptureTimes = 0.0d0
+         allSlips = 0.0d0
+         allSlipVelocities = 0.0d0
+         allOnplaneStresses = 0.0d0
+         allMw = 0.0d0
+         !$acc update device(zvel,zans)
+      END IF
       write(*,*) "Now testing hypocenter location", ihypo, "out of", isimMax
       write(*,*) "Hypocenter location (x,y):", x0(ihypo), y0(ihypo)
       write(*,*) "Nucleation radius:", rinis(ihypo)
@@ -284,7 +387,16 @@ kernelDiffTime = abs(kernelEndTime(5)*3600 + kernelEndTime(6)*60 + kernelEndTime
       !call cut_from_full_Dc(dc_full, dcorg, x0(ihypo), y0(ihypo), ixmax, ixmax)
 
       ! When testing small het. maps, simply use the section cut from the full map that was loaded before the loop:
-      dcorg = dc_full
+      IF (new_mode) THEN
+         ix32 = INT(x0(ihypo))
+         iy32 = INT(y0(ihypo))
+         rini = rinis(ihypo)
+         xhypo = REAL(nmax/2+1,8)
+         yhypo = REAL(nmax/2+1,8)
+         call cut_from_full_Dc_periodic(dc_full, dcorg, ix32, iy32, nmax, nmax)
+      ELSE
+         dcorg = dc_full
+      END IF
 
       ! write(num, '(i5.5)') ihypo
       ! name6 = dir(1:ndir)//'/output'//num(1:5)//'i.dat'
@@ -596,6 +708,12 @@ kernelDiffTime = abs(kernelEndTime(5)*3600 + kernelEndTime(6)*60 + kernelEndTime
 
                runawayChecks(ihypo) = icheck3
                write(*,*) "Classified as runaway rupture: ", runawayChecks(ihypo)
+               IF (new_mode) THEN
+                  WRITE(magUnit, '(ES16.8)') eventMagnitudes(ihypo)
+                  WRITE(checkUnit, '(I1)') int(runawayChecks(ihypo))
+                  FLUSH(magUnit)
+                  FLUSH(checkUnit)
+               END IF
 
 !                name3 = dir(1:ndir)//'/output'//num(1:5)//num2(1:1)//'.dat'
 !                open(13, file=name3)
@@ -667,6 +785,13 @@ kernelDiffTime = abs(kernelEndTime(5)*3600 + kernelEndTime(6)*60 + kernelEndTime
    enddo
    ! End of hypocenter loop and parallelization data region.
    !$acc end data
+   IF (new_mode) THEN
+      CLOSE(magUnit)
+      CLOSE(checkUnit)
+      IF (crack_density /= crack_density) ERROR STOP "ERROR: invalid crack_density"
+      DEALLOCATE(dc_full)
+      GOTO 99
+   END IF
 
    filenameAllMagnitudes = trim(outputPath) // 'eventMagnitudes' // '.txt'
    open(newunit=unit_out, file=filenameAllMagnitudes, status='replace', action='write')
