@@ -13,7 +13,8 @@ def main():
     n = int(cfg["n"])
     hard = []
     rows = []
-    folders = sorted((Path(__file__).resolve().parents[1] / "heterogeneity").glob("map_density_*"))
+    print(cfg["map_dir_template"])
+    folders = sorted((Path(__file__).resolve().parents[1] / cfg["map_dir_template"]).glob("map_density_*"))
     found = len(folders)
     if found != int(cfg["n_dens"]):
         hard.append(f"Found {found} map folders but config n_dens={cfg['n_dens']}")
