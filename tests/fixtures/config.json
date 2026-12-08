@@ -1,0 +1,34 @@
+{
+  "m": 64,
+  "n": 16,
+  "grid_spacing": 1.0,
+  "map_dir_template": "tests/fixtures/heterogeneity/map_density_{k}",
+  "map_files": {
+    "Dc": "Dc.bin",
+    "asp_x": "asp_x.bin",
+    "asp_y": "asp_y.bin",
+    "asp_r": "asp_r.bin"
+  },
+  "map_dtype": "float64",
+  "map_order": "F",
+  "coord_mode": "grid_index_0",
+  "coord_dtype": "int32",
+  "rini_dtype": "float64",
+  "n_dens": 2,
+  "n_str": 2,
+  "dens_values": [
+    0.01,
+    0.02
+  ],
+  "stress_values": [
+    2500000.0,
+    4500000.0
+  ],
+  "batch": 5,
+  "n_required": 3,
+  "maxiter": 3,
+  "mag_threshold": 3.5,
+  "shuffle": true,
+  "shuffle_seed": 12345,
+  "stress_mode": "uniform"
+}
