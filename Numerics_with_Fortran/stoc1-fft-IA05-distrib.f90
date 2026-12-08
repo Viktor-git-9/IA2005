@@ -19,26 +19,28 @@ PROGRAM main
    PARAMETER ( itmx = 1500 )
    PARAMETER ( ndata1 = 2*nmax, ndata2 = 2*nmax ) ! why 4*nmax? to avoid aliasing in FFT?
    REAL(8), DIMENSION(:, :, :), ALLOCATABLE :: vel, vel2, &
-      allRuptureTimes, allSlips, allOnplaneStresses, allOffplaneStresses, startEndFieldData1, &
+      allRuptureTimes, allSlips, allOnplaneStresses, allSlipVelocities, startEndFieldData1, &
      startEndFieldData2, startEndFieldData3, startEndFieldData4 ! I made some new book-keeping arrays, to be written and exported to python
    REAL(8), DIMENSION(:, :), ALLOCATABLE :: tau0, tp, tr, & ! moved dcorg here!
       stress, sigma, w, a, tau, dc, dtau_offset, kernel_testline, &
       dc_full, dcorg, stressField
-   REAL(8), DIMENSION(:), ALLOCATABLE :: x0, y0, rinis, smrate, smoment, allMw, eventMagnitudes
+   REAL(8), DIMENSION(:), ALLOCATABLE :: x0, y0, rinis, smrate, smoment, allMw, eventMagnitudes, & 
+           runawayChecks
    REAL(8) :: pi, mu, const, facbiem, facfft, &
       tp0, tr0, dc0, t0, dsreal, dtreal, coef, &
       p000, p000_offset, ker31s, ker32s, dtau, dsigma, alpha, &
       ds, dt, rad, r0, rini, xhypo, yhypo, &
       xo, yo, r0dum, dcdum, dcmax, dim, smo, mw, &
       t, piece1, piece1_offset, ans, offset, ans_offset, r_asperity, &
-      kernelMemoryEstimate
+      kernelMemoryEstimate, boundary_threshold
    REAL :: ran1
    INTEGER, DIMENSION(:, :), ALLOCATABLE :: iv, irup
    INTEGER :: i, j, k, l, m, n, ndir, idata, ix, iy, &
-      kmin, iter, kmax, itmx1, icheck, icheck2, it, &
+      kmin, iter, kmax, itmx1, icheck, icheck2, icheck3, it, &
       ndense, nasp, idum, iscale, ihypo, isim, isim0, nhypo, &
       nmax2, ns, i0, j0, i1, j1, k1, nscale2, npower2, diffTime, &
-      kernelDiffTime, isimMax, nargs, asperityCount
+      kernelDiffTime, isimMax, nargs, asperityCount, unit_out, &
+      nbound_reached
    INTEGER :: ndata(2)
    INTEGER, DIMENSION(8) :: startTime, endTime, kernelStartTime, kernelEndTime
    complex(kind=kind(0d0)), allocatable :: &
@@ -57,7 +59,7 @@ PROGRAM main
    CHARACTER(len=50)  :: isimString, timeStepString
    CHARACTER(len=256) :: inputPath, outputPath
    CHARACTER(len=256) :: filenameMoment, filenameMomentrate, filenameMagnitude, filenameAllMagnitudes, & 
-      filenameHetero, filenameX0, filenameY0, filenameRinis, filenameStress
+      filenameHetero, filenameX0, filenameY0, filenameRinis, filenameStress, filenameAllRunaways
 
   nargs = command_argument_count()
   if (nargs < 2) then
@@ -114,11 +116,12 @@ PROGRAM main
    dim = -2.0 ! fractal dimension, default -2.0
    xhypo = (1+nmax)/2. ! hypocenter location at the center of the fault plane
    yhypo = (1+nmax)/2. ! hypocenter location at the center of the fault plane
+   boundary_threshold = 0.1
 
 ! Allocations
    ALLOCATE( vel(nmax, nmax, 0:itmx), vel2(nmax, nmax, 0:itmx), &
       allRuptureTimes(nmax, nmax, 0:itmx), allSlips(nmax, nmax, 0:itmx), &
-      allOnplaneStresses(nmax, nmax, 0:itmx), allOffplaneStresses(nmax, nmax, 0:itmx), &
+      allOnplaneStresses(nmax, nmax, 0:itmx), allSlipVelocities(nmax, nmax, 0:itmx), &
       startEndFieldData1(nmax, nmax, 2), startEndFieldData2(nmax, nmax, 2), startEndFieldData3(nmax, nmax, 2), &
       startEndFieldData4(nmax, nmax, 2))
    ALLOCATE(tau0(nmax, nmax),     tp(nmax, nmax),   dc(nmax, nmax), &
@@ -145,7 +148,7 @@ PROGRAM main
    filenameStress = trim(inputPath)//"/stressField.bin"
    filenameX0 = trim(inputPath)//"/X0.bin"
    filenameY0 = trim(inputPath)//"/Y0.bin"
-   filenameRinis = trim(inputPath)//"/RinisAlt.bin"
+   filenameRinis = trim(inputPath)//"/Rinis.bin"
 
    open(unit=19, file=trim(inputPath) // 'asperityCount.txt', status="old", action="read")
    read(19, *) asperityCount
@@ -217,8 +220,9 @@ kernelDiffTime = abs(kernelEndTime(5)*3600 + kernelEndTime(6)*60 + kernelEndTime
    isimMax = asperityCount
    write(*,*) "Number of hypocenters to be tested:", isimMax
 
-   allocate(eventMagnitudes(0:isimMax))
-   eventMagnitudes = 0
+   allocate(eventMagnitudes(1:isimMax))
+   allocate(runawayChecks(1:isimMax))
+   !eventMagnitudes = 0
    !dc_full = transpose(dc_full)
    !write(*,*) "Transposed asperity map."
 
@@ -338,13 +342,15 @@ kernelDiffTime = abs(kernelEndTime(5)*3600 + kernelEndTime(6)*60 + kernelEndTime
          endif
 
          icheck = 0 ! later used to check if rupture reached domain boundaries
+         icheck3 = 0 ! later used for fractional domain boundary rupture check
+         nbound_reached = 0 ! later ued for fractional domain boundary rupture check
          itmx1 = kmax ! effective time limit for current iteration stage
          smoment = 0.0d0 ! seismic moment will be accumulated in smoment(k)
 
          ! Setting book-keeping arrays for python output to 0 at the beginning of each stage
          allRuptureTimes = 0 ! store rupture times in book keeping array
          allSlips = 0
-         allOffplaneStresses = 0
+         allSlipVelocities = 0
          allOnplaneStresses = 0
          allMw = 0
 
@@ -370,7 +376,7 @@ kernelDiffTime = abs(kernelEndTime(5)*3600 + kernelEndTime(6)*60 + kernelEndTime
                   zvel(idata, k-1) = cmplx(zdata(idata), kind=4) ! zvel contains FFT results for all time steps
                enddo
 
-               ! Push updated column in zvel to GPU
+               !ssPush updated column in zvel to GPU
                !$acc update device(zvel(:, k-1))
 
                ! GPU parallel section
@@ -406,7 +412,7 @@ kernelDiffTime = abs(kernelEndTime(5)*3600 + kernelEndTime(6)*60 + kernelEndTime
                      ans = facfft*dble(zans(idata)) ! get the result of the FFT backtransform by multiplying with a normalization factor.
                      !ans_offset = facfft*dble(zans_offset(idata)) ! and the same for offplane stress
                      dtau = tau0(i,j) + const*ans ! now obtain driving shear stress on cell at (i,j) at time step k by adding the elastic stress perturbation to the background stress
-                     !dtau_offset(i,j) = tau0(i,j) + const*ans_offset
+                     !dtau_offset(i,j) = tau1(i,j) + const*ans_offset
                   else ! remember: const = sqrt(3.0d0)/(4.0d0*pi)*mu is a factor to get the stress units right
                      dtau = tau0(i,j) ! in first time step, dtau is simply the background stress
                      !dtau_offset = tau0(i,j)
@@ -467,8 +473,16 @@ kernelDiffTime = abs(kernelEndTime(5)*3600 + kernelEndTime(6)*60 + kernelEndTime
                   endif
                   if( irup(i,j).lt.0.and.vel(i,j,k).ne.0.) irup(i,j) = k ! track which cells have been reached by rupture and assign rupture time(index)
 
-                  if((i.eq.1.or.i.eq.nmax).and.vel(i,j,k).ne.0.) icheck = 1 ! if cell at edge of scale stage is reached by rupture, set icheck to 1
-                  if((j.eq.1.or.j.eq.nmax).and.vel(i,j,k).ne.0.) icheck = 1
+                  if((i.eq.1.or.i.eq.nmax).and.vel(i,j,k).ne.0.) then 
+                          icheck = 1 ! if cell at edge of scale stage is reached by rupture, set icheck to 1
+                          nbound_reached = nbound_reached + 1
+                  endif
+
+                  if((j.eq.1.or.j.eq.nmax).and.vel(i,j,k).ne.0.) then
+                          icheck = 1 ! if cell at edge of scale stage is reached by rupture, set icheck to 1
+                          nbound_reached = nbound_reached + 1
+                  endif
+
                   if( vel(i,j,k).ne.0.) icheck2 = 1 ! if there is a rupture at all, set icheck2 to 1 (if icheck2 = 0, rupture has died out)
 
                   smrate(k) = smrate(k) + vel(i,j,k)*alpha ! update moment release rate by summing up slip velos from all cells, scaled by alpha (ask Hideo)
@@ -476,9 +490,13 @@ kernelDiffTime = abs(kernelEndTime(5)*3600 + kernelEndTime(6)*60 + kernelEndTime
                enddo
             enddo
 
+            if(real(nbound_reached) >= boundary_threshold*real(nmax*nmax)) then
+                    icheck3 = 1
+            endif
+
             allRuptureTimes(:,:,k) = irup ! store rupture times in book keeping array
             allSlips(:,:,k) = w
-            allOffplaneStresses(:,:,k) = 0 ! should be dtau_offset, set 0 for the moment as offplane stress calculation is disabled
+            allSlipVelocities(:,:,k) = vel(:,:,k)*alpha ! should be dtau_offset, set 0 for the moment as offplane stress calculation is disabled
             allOnplaneStresses(:,:,k)  = stress
             if(k.eq.1) then
                     startEndFieldData1(:,:,1) = stress
@@ -505,8 +523,9 @@ kernelDiffTime = abs(kernelEndTime(5)*3600 + kernelEndTime(6)*60 + kernelEndTime
          !   endif
 
             !if( k.eq.itmx.or.(iter.ne.npower.and.icheck.eq.1).or.icheck2.eq.0) then ! if maximum iterations are reached, or rupture has reached boundary of current scale, or rupture has died out...
-            if( k.eq.itmx.or.icheck2.eq.0) then ! Altered end criterion: only stop if max time steps reached or rupture died, allow rupture to reach boundary.
+            !if( k.eq.itmx.or.icheck2.eq.0) then ! Altered end criterion: only stop if max time steps reached or rupture died, allow rupture to reach boundary.
             !if( k.eq.itmx.or.icheck.eq.1.or.icheck2.eq.0) then ! End criterion (***): stopping when rupture reaches boundary at first stage
+            if(k.eq.itmx.or.icheck2.eq.0.or.icheck3.eq.1) then ! End criterion (IV): stopping when rupture affects 10% of boundary
                ! write stage results to output files.
 
                ! Fill book-keeping array with final state of field data
@@ -532,15 +551,16 @@ kernelDiffTime = abs(kernelEndTime(5)*3600 + kernelEndTime(6)*60 + kernelEndTime
                name96  = 'heterogeneity'//num2(1:1)// '_' // trim(isimString) // '.bin'
                name94  = 'onPlaneStress'//num2(1:1)// '_' // trim(isimString) // '.bin'
                name100 = 'slipVelocities'//num2(1:1)// '_' // trim(isimString) // '.bin'
-               !call write_real_3DArray_bin(allRuptureTimes, savePath1//name99)
-               !call write_real_3DArray_bin(allSlips, savePath1//name98)
-               !call write_real_3DArray_bin(allOffplaneStresses, savePath1//name97)
+               call write_real_3DArray_bin(allRuptureTimes, trim(outputPath)//name99)
+               call write_real_3DArray_bin(allSlips, trim(outputPath)//name98)
+               call write_real_3DArray_bin(allOnplaneStresses, trim(outputPath)//name94)
+               call write_real_3DArray_bin(allSlipVelocities, trim(outputPath)//name100)
                !call write_real_2DArray_bin(dc*ns, savePath1//name96)
 
-               call write_real_3DArray_bin(startEndFieldData1, trim(outputPath)//name94) !save stress
-               call write_real_3DArray_bin(startEndFieldData2, trim(outputPath)//name99) !save rupture times
-               call write_real_3DArray_bin(startEndFieldData3, trim(outputPath)//name98) !save slip histories
-               call write_real_3DArray_bin(startEndFieldData4, trim(outputPath)//name100) !save slip velocities
+               !call write_real_3DArray_bin(startEndFieldData1, trim(outputPath)//name94) !save stress
+               !call write_real_3DArray_bin(startEndFieldData2, trim(outputPath)//name99) !save rupture times
+               !call write_real_3DArray_bin(startEndFieldData3, trim(outputPath)//name98) !save slip histories
+               !call write_real_3DArray_bin(startEndFieldData4, trim(outputPath)//name100) !save slip velocities
                !call write_real_3DArray_bin(vel*alpha, savePath1//name100) ! multiply slip velos with alpha to get proper units
 
                !name3 = 'moment'//num2(1:1)//'.dat'
@@ -572,6 +592,10 @@ kernelDiffTime = abs(kernelEndTime(5)*3600 + kernelEndTime(6)*60 + kernelEndTime
                call write_real_1DArray_bin((log10(smoment*coef)-9.1)/1.5, filenameMagnitude)
 
                eventMagnitudes(ihypo) = allMw(k)
+               write(*,*) "Event magnitude: ", eventMagnitudes(ihypo)
+
+               runawayChecks(ihypo) = icheck3
+               write(*,*) "Classified as runaway rupture: ", runawayChecks(ihypo)
 
 !                name3 = dir(1:ndir)//'/output'//num(1:5)//num2(1:1)//'.dat'
 !                open(13, file=name3)
@@ -632,6 +656,11 @@ kernelDiffTime = abs(kernelEndTime(5)*3600 + kernelEndTime(6)*60 + kernelEndTime
             !   exit STAGE ! Altered end criterion: stopping when rupture reaches boundary of first stage
             !endif
 
+            if(icheck3.eq.1) then ! Use this in compound with end criterion (IV)
+                    write(6,*) "10% of boundary ruptured!", iter, k ! Stopping when rupture breaks 10% of domain boundary
+              exit STAGE
+           endif
+
          enddo TIME
          ! end of time loop.
       enddo STAGE
@@ -640,7 +669,15 @@ kernelDiffTime = abs(kernelEndTime(5)*3600 + kernelEndTime(6)*60 + kernelEndTime
    !$acc end data
 
    filenameAllMagnitudes = trim(outputPath) // 'eventMagnitudes' // '.txt'
-   call write_real_1DArray(eventMagnitudes, filenameAllMagnitudes, "(i5, 1x, f15.6)")
+   open(newunit=unit_out, file=filenameAllMagnitudes, status='replace', action='write')
+        write(unit_out, '(ES23.15)') eventMagnitudes
+   close(unit_out)
+
+   filenameAllRunaways = trim(outputPath) // 'runawayRuptures' // '.txt'
+   open(newunit=unit_out, file=filenameAllRunaways, status='replace', action='write')
+        write(unit_out, '(ES23.15)') runawayChecks
+   close(unit_out)
+
 
 99 continue
    write(*,*) "END OF SIMULATION"
