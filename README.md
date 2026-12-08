@@ -15,6 +15,8 @@ workflow.
    `sbatch --array=$(python3 scripts/list_active.py)%6 runCombos.sh`
    or use `./submit_all.sh`.
 
+`submit_all.sh` creates the `logs/` directory before calling `sbatch`, because
+Slurm opens `logs/slurm_%A_%a.out` before the job script can create directories.
 The real map folders are never read-write: scripts only stat and read them.
 
 ## Resuming

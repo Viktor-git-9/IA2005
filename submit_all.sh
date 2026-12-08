@@ -13,4 +13,9 @@ if [ -z "$LIST" ]; then
   exit 0
 fi
 THROTTLE="${THROTTLE:-6}"
+mkdir -p logs
+if [ ! -w logs ]; then
+  echo "ERROR: Slurm log directory is not writable: logs" >&2
+  exit 1
+fi
 sbatch --array="${LIST}%${THROTTLE}" runCombos.sh
