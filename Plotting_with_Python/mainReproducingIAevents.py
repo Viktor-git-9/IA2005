@@ -64,7 +64,7 @@ moment2mag  = lambda M: (np.log10(M) - 9.1) / 1.5
 #PROJECTROOT = Path("/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/data/asperity_statistics/single_asperities/6_1_single/fieldData")
 #PROJECTROOT  = Path("/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/data/asperity_statistics/smooth_distributions/9Maps_1/corrected_moment_2/data/fieldData")
 # PROJECTROOT  = Path("/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/data/asperity_statistics/smooth_distributions/1006/100asps_Rinis/datafiles/data_4/4/fieldData")
-PROJECTROOT  = Path("/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/data/asperity_statistics/smooth_distributions/phase_transition_1016/datafiles/data_20/20/fieldData")
+PROJECTROOT  = Path("/media/viktor/Volume/data/phaseTransition_3010/datafiles/data_43/43/fieldData")
 #PROJECTROOT  = Path("/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/data/asperity_statistics/smooth_distributions/single_asperity_stresslevel_test/20m/datafiles/data_5/5/fieldData")
 #PROJECTROOT = Path("/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/data/asperity_statistics/smooth_distributions/test/data_2/2/fieldData")
 #PROJECTROOT = Path("/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/data/asperity_statistics/smooth_distributions/1006/200asps_4point9MPa_Rinis/datafiles/data_3/3/fieldData")
@@ -86,7 +86,7 @@ for runDir in RUNSDIR.iterdir(): # iterates over all runs in the RUNSDIR directo
 
 ### contour plots of specified run at specified time
 scaleIndex = 0
-runName = "17" # name of selected run
+runName = "19" # name of selected run
 run = runs[runName]
 
 #moment = run.load("moment", scaleIndex)
@@ -128,10 +128,10 @@ for iTime in plotTimeSteps:
 rupture_extents = patch_extents(temp_rupTimes)
 print(rupture_extents)
 
-plotContours(temp_rupTimes, timeStepLabels, cbarLabels_rupTimes, globalTitle = "Rupture times for a large event")
-plotContours(temp_slipHis, timeStepLabels, cbarLabels_slipHis, globalTitle="Accumulated Slip for a large event")
+# plotContours(temp_rupTimes, timeStepLabels, cbarLabels_rupTimes, globalTitle = "Rupture times for a large event")
+# plotContours(temp_slipHis, timeStepLabels, cbarLabels_slipHis, globalTitle="Accumulated Slip for a large event")
 #plotContours(temp_slipVelo, timeStepLabels, cbarLabels_slipVelo, clims=[0, 0.1], globalTitle="Slip velo. for large event " + runName) 
-plotContours(temp_onPlaneStress, timeStepLabels, cbarLabels_stress, globalTitle=f"Onplane Stress for large event {runName}", clims=[0, 6])
+# plotContours(temp_onPlaneStress, timeStepLabels, cbarLabels_stress, globalTitle=f"Onplane Stress for large event {runName}", clims=[0, 6])
 
 plotSingleContour(temp_rupTimes[1], title="Rupture times", cbarLabel="Rup. times [dt]", clims=None, cmap='inferno', globalTitle='none')
 plotSingleContour(temp_slipHis[1], title="Accumulated Slip", cbarLabel="Slip [m]", clims=None, cmap='inferno', globalTitle='none')
