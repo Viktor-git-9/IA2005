@@ -1,0 +1,29 @@
+{
+  "m": null,
+  "n": 256,
+  "grid_spacing": 1.0,
+  "map_dir_template": "heterogeneity/map_density_{k}",
+  "map_files": {
+    "Dc": null,
+    "asp_x": null,
+    "asp_y": null,
+    "asp_r": null
+  },
+  "map_dtype": null,
+  "map_order": null,
+  "coord_mode": null,
+  "coord_dtype": null,
+  "rini_dtype": null,
+  "n_dens": null,
+  "n_str": 10,
+  "dens_values": [],
+  "stress_values": [],
+  "batch": 100,
+  "n_required": 100,
+  "maxiter": 20,
+  "mag_threshold": 3.5,
+  "shuffle": true,
+  "shuffle_seed": 12345,
+  "stress_mode": "uniform",
+  "_TODO_real_map_discovery": "No heterogeneity/map_density_* folders exist in this checkout. Discover them on the cluster and fill all null fields before running check_maps.py."
+}
