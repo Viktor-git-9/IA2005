@@ -20,7 +20,7 @@ def getMagnitudes(dataPath, mapCount):
     
     for ifile, file in enumerate(all_files):
             if file.endswith('agnitudes.txt'): # changed this to retrieve magnitude files
-                dataList.append(np.loadtxt(dataPath + file, delimiter=" "))
+                dataList.append(np.loadtxt(os.path.join(dataPath, file)))
                 
     return dataList
 
@@ -73,7 +73,7 @@ def runaway_probability(arr, rel_tol=0.05, runaway_magnitude=None,
         print("No values outside the runaway window, gap size set to NaN.")
 
     prob = close.mean()
-    return (prob, gap) if return_gap else prob
+    return (prob, gap) if return_gap else (prob, 0)
             
 # ------------------------------------------------------------------
 # MLE estimation & GR law
@@ -170,21 +170,22 @@ def plotHistoCum(data, bins, figLabels = None, figTitle = None, figSubTitle = No
 # dataPath1 = "/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/data/asperity_statistics/smooth_distributions/0923_stresstest/datafiles/data_4/4/"
 # dataPath2 = "/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/data/asperity_statistics/smooth_distributions/0923_stresstest/datafiles/data_3/3/"
 
-targetfile = 30
-dataPath1 = f"/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/data/asperity_statistics/smooth_distributions/phase_transition_1016/infofiles/{targetfile}/"
-dataPath2 = f"/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/data/asperity_statistics/smooth_distributions/phase_transition_1016/datafiles/data_{targetfile}/{targetfile}/"
+targetfile = 75
+dataPath1 = f"/media/viktor/Volume/data/redone_1_1125/v_1point5/infofiles/{targetfile}/"
+dataPath2 = f"/media/viktor/Volume/data/redone_1_1125/v_1point5/datafiles/data_{targetfile}/{targetfile}/"
 
 # dataPath1 = "/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/IA2005/Plotting_with_Python/fieldAnalysis/eventSizes/"
 # dataPath2 = "/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/IA2005/Plotting_with_Python/fieldAnalysis/eventMoments/"
 
 #dataPath_allInfo = "/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/IA2005/Plotting_with_Python/savedDcMaps/1005/orderedData/"
 #dataPath_allInfo = "/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/data/asperity_statistics/smooth_distributions/1006/200asps_4point9MPa_Rinis/infofiles/"
-dataPath_allInfo = "/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/data/asperity_statistics/smooth_distributions/1006/100asps_Rinis/infofiles/"
-m_c = 1.0928
-correctionTerm = 0.12
-#correctionTerm = 0
+dataPath_allInfo = "/home/viktor/Dokumente/Doktor/ENS_BRGM/Code/IA2005/Plotting_with_Python/savedDcMaps/bVal1/"
+#m_c = 1.0928 # default for 3MPa background
+m_c = 1.070539850867848
+#correctionTerm = 0.12
+correctionTerm = 0
 #asperityCount = 5
-mapCount = 10
+mapCount = 1
 
 # %% Load and treat predicted & simulated magnitudes
 dataList1 = getMagnitudes(dataPath1, mapCount)
@@ -211,9 +212,9 @@ P_runaway, gapSize = runaway_probability(dataArray2, return_gap = True)
 print(f"Runaway probability: {np.round(P_runaway,3)}")
 
 # %% Load full area covers and b-values from file
-allAreaRatios = np.loadtxt(dataPath_allInfo + 'allAreaRatios.txt', delimiter=" ")
-allbValues = np.loadtxt(dataPath_allInfo + 'allbValues.txt', delimiter=" ")
-allAsperityCounts = np.loadtxt(dataPath_allInfo + 'allAsperityCounts.txt', delimiter=" ")
+# allAreaRatios = np.loadtxt(dataPath_allInfo + 'allAreaRatios.txt', delimiter=" ")
+# allbValues = np.loadtxt(dataPath_allInfo + 'allbValues.txt', delimiter=" ")
+# allAsperityCounts = np.loadtxt(dataPath_allInfo + 'allAsperityCounts.txt')
             
                        
 MLE_estimate_1 = MLE_b_value(dataArray1, m_c)
@@ -232,7 +233,7 @@ histo_mags2 = np.linspace(np.min(dataArray2), np.max(dataArray2), 100)
 histoBins = np.linspace(1, 2, 10) #
 histoLabels = ["eventsize [el. count]", "N"]
 histoTitle = 'Eventsize Histogram'
-infoString = f"S=0.02, cover 81%, P_r = {np.round(P_runaway,3)}"
+infoString = f"S=0.8, cover 20%"
 
 # plotHistogram(dataArray1, histoBins, figLabels = histoLabels, figTitle = histoTitle)
 
@@ -263,15 +264,23 @@ ax6.set_ylabel("magnitude")
 plt.grid()
 
 # %%
+vlineVals = [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
+
 # fig5, ax5 = plt.subplots()
-# fig5.set_size_inches(10,6)
-# sc = ax5.scatter(allAreaRatios, allAsperityCounts, s = 110, c = allbValues, cmap = 'plasma')
+# fig5.set_size_inches(12,8)
+# #sc = ax5.scatter(allAreaRatios, allAsperityCounts, s = 110, c = allbValues, cmap = 'plasma')
+# sc = ax5.scatter(allAreaRatios, allAsperityCounts, s = 110, cmap = 'plasma')
 # # ax5.axvline(0.05)
 # # ax5.axvline(0.1)
 # # ax5.axvline(0.15)
-# ax5.set_ylim([90, 110])
-# cbar = plt.colorbar(sc)
-# cbar.set_label('b-value')
-# ax5.set_title("100 maps: analysis")
-# ax5.set_xlabel("area cover ratio")
-# ax5.set_ylabel("asperity count")
+#
+# for vline in vlineVals:
+#     ax5.axvline(vline)
+# #ax5.set_ylim([90, 110])
+# #cbar = plt.colorbar(sc)
+# #cbar.set_label('b-value')
+# ax5.set_title("Map info", fontsize = 20)
+# ax5.set_xlabel("area cover ratio", fontsize = 20)
+# ax5.set_ylabel("asperity count", fontsize = 20)
+# ax5.tick_params(axis="both", which="major", labelsize=16)
+# ax5.tick_params(axis="both", which="minor", labelsize=16)
