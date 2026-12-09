@@ -20,7 +20,7 @@
   "stress_values": [2.5, 3],
   "batch": 100,
   "n_required": 95,
-  "maxiter": 10,
+  "maxiter": 100,
   "mag_threshold": 3.5,
   "shuffle": false,
   "shuffle_seed": 12345,
