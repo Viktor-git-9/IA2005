@@ -79,15 +79,9 @@ PROGRAM main
   end if
 
 ! Say hello by printing system time
+   write(*,*) "This works."
    call date_and_time(VALUES=startTime)
    write(*,*) 'Starting at', startTime(5), ':', startTime(6), ':', startTime(7)
-
-! READ FROM PARAMETER FILE
-   param_file = "IA05.prm"
-   open(11, file=param_file, status="old", err=99)
-   read(11,*) isim0
-   close(11)
-
 !
 ! FIXED PARAMETER
 !
@@ -147,7 +141,7 @@ PROGRAM main
    !ALLOCATE(x0(1), y0(1), rinis(1)) ! array for loading the x0/y0 coordinates of hypocenters from files. Same size as x0 from Hideo&Aochi (2005), 16348x1
 
 ! READ FROM INPUT FILE
-
+   write(*,*) "Now reading from input files"
    call get_command_argument(1, inputPath)
    call get_command_argument(2, outputPath)
    IF (len_trim(outputPath) > 0) THEN
@@ -155,8 +149,21 @@ PROGRAM main
          outputPath = trim(outputPath)//'/'
    END IF
 
+   !IF (len_trim(inputPath) > 0) THEN
+   !   IF (inputPath(len_trim(inputPath):len_trim(inputPath)) /= '/') &
+   !      inputPath = trim(inputPath)//'/'
+   !END IF
+
+
    INQUIRE(file=trim(inputPath)//"/case.nml", exist=new_mode)
+   write(*,*) "New mode:", new_mode
+   write(*,*) trim(inputPath)//"/case.nml"
+   write(*,*) outputPath
+   write(*,*) new_mode
+   write(*,*) asperityCount
+
    IF (new_mode) THEN
+      write(*,*) "We here now"
       map_path = ''
       m_case = 0
       n_case = 0
